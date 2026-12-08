@@ -22,3 +22,13 @@ There is no build, test, lint, or CI. Do not add scaffolding to compensate; veri
 - Must work on both Windows PowerShell 5.1 and PowerShell 7+. Most oddities in the file are 5.1 compatibility workarounds; do not modernize them away (e.g. `Export-Csv -Encoding utf8NoBOM` is PS7-only). `Set-StrictMode -Version Latest` is in effect.
 - The expected CLI version (`1.0.14`) is matched inline. Version/pin drift only ever warns; the script never re-pins. Changing the version requires the manual choco pin command shown in the script's own warning message (the embedded single quotes are deliberate) — and the CLI's `--csv-header` output must still match the guard string.
 - Rows with fewer than 9 fields are refused before the append; that guard exists because field counts on rows cannot detect schema drift when a `Server Name` contains a comma — the `--csv-header` comparison is the real guard.
+
+## Agent skills
+
+### Issue tracker
+
+Issues are tracked in this repo's GitHub Issues (`peafd/autospeed`), via the `gh` CLI. See `docs/agents/issue-tracker.md`.
+
+### Domain docs
+
+Single-context: `GLOSSARY.md` at the repo root plus `docs/adr/`, created lazily as terms and decisions get resolved. See `docs/agents/domain.md`.
