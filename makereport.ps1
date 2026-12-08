@@ -40,7 +40,6 @@ function Get-PropertyValue([object]$object, [string]$name) {
     if ($property) { $property.Value }
 }
 
-# resolve -Org (numeric id, exact name, or omitted = every organization)
 if ($Org -match '^\d+$') {
     $orgs = @([pscustomobject]@{ id = [int]$Org; name = 'org ' + $Org })
 }

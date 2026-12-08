@@ -1,8 +1,6 @@
 Set-StrictMode -Version Latest
 
-# solospeed: engineer-facing one-off, the console-only variant of autospeed.ps1.
-# Runs the speed test three times, prints each run, then an averaged line.
-# No CSV is written and nothing is mirrored to Ninja -- autospeed.ps1 owns that.
+# console-only one-off twin of autospeed.ps1: no CSV, no Ninja mirroring.
 
 $cli = Get-Command librespeed-cli -ErrorAction SilentlyContinue
 if ($cli) {
@@ -38,8 +36,7 @@ else {
 # would silently average zeros; escalate so a drifted or empty response hard-stops.
 $ErrorActionPreference = 'Stop'
 
-# one retry budget per session: the first failed run is re-run once; any second
-# failure (the retry itself or a later run) means a flaky network -- abort.
+# one retry budget per session: first failure is re-run once, then any failure aborts as flaky.
 $retried = $false
 $isRetry = $false
 $run = 1
@@ -47,6 +44,7 @@ $pingSum = 0.0
 $jitterSum = 0.0
 $downSum = 0.0
 $upSum = 0.0
+#dimSum :clueless:
 $count = 0
 
 while ($run -le 3) {

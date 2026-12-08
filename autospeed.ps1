@@ -22,7 +22,7 @@ else {
         if ($LASTEXITCODE -ne 0) {
             throw "choco install failed with exit code $LASTEXITCODE."
         }
-        # Pin while still elevated; unpinned installs drift off 1.0.14 on 'choco upgrade all'.
+        # Pin while still elevated, unpinned installs drift off 1.0.14 on `choco upgrade all`.
         & choco pin add --name="'librespeed-cli'" --version="'1.0.14'"
     }
     else {
@@ -33,8 +33,7 @@ else {
 $csvHeader = 'Timestamp,Server Name,Address,Ping,Jitter,Download,Upload'
 $csvOutputPath = Join-Path -Path $PSScriptRoot -ChildPath 'speedtest.csv'
 
-# first run checks if file exist and populates table headers if not.
-# subsequent runs confirm file headers are accurate and up to date.
+# a killed run leaves a zero-byte file so we re-seed its header
 if (-not (Test-Path -LiteralPath $csvOutputPath) -or (Get-Item -LiteralPath $csvOutputPath).Length -eq 0) {
     [IO.File]::WriteAllText($csvOutputPath, "$csvHeader`r`n", [Text.UTF8Encoding]::new($false))
 }
@@ -45,14 +44,13 @@ else {
     }
 }
 
-# schema drift guard
 $cliHeader = 'Timestamp,Server Name,Address,Ping,Jitter,Download,Upload,Share,IP'
 $actualHeader = ((librespeed-cli --csv-header) -join ' ').Trim()
 if ($actualHeader -ne $cliHeader) {
     throw "librespeed-cli's CSV schema has drifted; header is '$actualHeader'."
 }
 
-# writes UTF-16 in PS 5.1 appended as explicit UTF-8 without BOM
+# explicit UTF-8 no BOM: '>' or Export-Csv append writes UTF-16 in PS 5.1
 $output = & librespeed-cli --csv
 if ($LASTEXITCODE -ne 0) {
     throw "librespeed-cli speed test failed with exit code $LASTEXITCODE."
@@ -62,14 +60,14 @@ foreach ($line in $output) {
     if ($fields.Count -lt 9) {
         throw "Unexpected CSV row ($($fields.Count) fields, expected at least 9); refusing to append '$line'."
     }
-    # drop unwanted table columns
+    # trailing Share,IP are never quoted so a field-count slice is safe
     $row = ($fields[0..($fields.Count - 3)]) -join ','
     [IO.File]::AppendAllText($csvOutputPath, $row + "`r`n", [Text.UTF8Encoding]::new($false))
 }
 
 # mirror the latest rows into the Ninja agent's device custom field so makereport.ps1 can
-# collect them centrally. Gate on the agent CLI file - the exact path Ninja's own CLI shim
-# looks for - so machines with leftover CLI shims but no agent skip this silently
+# collect them centrally. Gate on the agent CLI file, the exact path Ninja's own CLI shim
+# looks for, so machines with leftover CLI shims but no agent skip this silently
 $agentCliPath = Join-Path -Path $env:ProgramData -ChildPath 'NinjaRMMAgent\ninjarmm-cli.exe'
 if ((Test-Path -LiteralPath $agentCliPath -PathType Leaf -ErrorAction SilentlyContinue) -and (Get-Command Ninja-Property-Set-Piped -ErrorAction SilentlyContinue)) {
     # shortcut: field holds the last 100 rows; raise -Last if reports need more history
