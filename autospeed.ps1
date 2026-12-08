@@ -66,3 +66,17 @@ foreach ($line in $output) {
     $row = ($fields[0..($fields.Count - 3)]) -join ','
     [IO.File]::AppendAllText($csvOutputPath, $row + "`r`n", [Text.UTF8Encoding]::new($false))
 }
+
+# mirror the latest rows into the Ninja agent's device custom field so makereport.ps1 can
+# collect them centrally. Gate on the agent CLI file - the exact path Ninja's own CLI shim
+# looks for - so machines with leftover CLI shims but no agent skip this silently
+$agentCliPath = Join-Path -Path $env:ProgramData -ChildPath 'NinjaRMMAgent\ninjarmm-cli.exe'
+if ((Test-Path -LiteralPath $agentCliPath -PathType Leaf -ErrorAction SilentlyContinue) -and (Get-Command Ninja-Property-Set-Piped -ErrorAction SilentlyContinue)) {
+    # shortcut: field holds the last 100 rows; raise -Last if reports need more history
+    $lastRows = @(Get-Content -LiteralPath $csvOutputPath | Select-Object -Skip 1 | Select-Object -Last 100)
+    # 2>&1 | Out-Null keeps the shim's own Write-Error chatter out of the run output
+    ($lastRows -join "`n") | Ninja-Property-Set-Piped -Name speedtestHistory 2>&1 | Out-Null
+    if ($LASTEXITCODE -ne 0) {
+        Write-Warning "Ninja-Property-Set-Piped failed with exit code $LASTEXITCODE; custom field 'speedtestHistory' not updated"
+    }
+}
