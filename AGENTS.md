@@ -1,6 +1,6 @@
 # AGENTS.md
 
-Two-script repo: `autospeed.ps1` self-bootstraps librespeed-cli (via Chocolatey, pinned at 1.0.14), runs one real speed test, and appends one row to `speedtest.csv`. `speedtest.csv` is live accumulated output, not a fixture. `solospeed.ps1` is the engineer-facing one-off: same bootstrap, three consecutive speed tests with per-run results plus a console average — no CSV write, no Ninja mirroring.
+Three-script repo: `autospeed.ps1` self-bootstraps librespeed-cli (via Chocolatey, pinned at 1.0.14), runs one real speed test, and appends one row to `speedtest.csv`. `speedtest.csv` is live accumulated output, not a fixture. `solospeed.ps1` is the engineer-facing one-off: same bootstrap, three consecutive speed tests with per-run results plus a console average — no CSV write, no Ninja mirroring. `makereport.ps1` is the workstation-side report generator: it reads the `speedtestHistory` device custom field back through the NinjaOne REST API with a read-only API key and writes one `report-<org>.csv` per organization, under the same file invariants as `autospeed.ps1`.
 
 There is no build, test, lint, or CI. Do not add scaffolding to compensate; verification means running the script.
 
@@ -11,12 +11,14 @@ There is no build, test, lint, or CI. Do not add scaffolding to compensate; veri
 - Needs choco (throws with a setup URL if absent). If librespeed-cli is missing, a non-elevated run throws "run elevated and re-run" — the script does not self-elevate. Running from an Administrator prompt installs, pins, and proceeds with the test in the same run; when the CLI is already present it runs non-elevated.
 - `librespeed-cli --csv-header` prints the CLI header and exits without running a test. The script uses it as a schema-drift guard; use it to verify the header string, never to generate the file.
 - `powershell -ExecutionPolicy Bypass -File .\solospeed.ps1`: three consecutive runs (an extra run after the first failure; a second failure throws "flaky network"), per-run lines plus an average, written only to the console.
+- `powershell -ExecutionPolicy Bypass -File .\makereport.ps1`: reads the `speedtestHistory` device custom field via the NinjaOne REST API v2 and writes one `report-<org>.csv` per organization into the current directory. Auth is a read-only API key (`accessKeyID:accessKeySecret`) in `$env:NINJA_API_KEY` or `-ApiKey`; `-Instance` defaults to `app.ninjarmm.com`; `-Org` is a name or numeric id, omitted for all orgs. Per-org 10000-row page cap; orgs with no data are warned and skipped.
 
 ## CSV schema
 
 - Repo CSV is 7 columns: `Timestamp,Server Name,Address,Ping,Jitter,Download,Upload`. The CLI emits 9 (plus `Share,IP`); the append step strips the last two fields. That strip is safe because `Share,IP` are never quoted, while quoted commas inside `Server Name` survive the re-join. Dropping Share/IP is deliberate (stats only); don't "restore" them or add a share/telemetry flag.
 - Invariants: UTF-8 without BOM, CRLF, unquoted header exactly as above. Never append via `>` redirection (UTF-16 in 5.1) or raw `Export-Csv` (BOM, quoted header on 5.1); write via `[IO.File]` with an explicit `[Text.UTF8Encoding]::new($false)`.
 - `speedtest.csv` is append-only. A missing or zero-byte file (killed run) gets its header re-seeded; an existing file whose first line is not the exact 7-column header throws. A legacy 9-column file must be renamed aside (e.g. `speedtest-legacy.csv`) before re-running — never hand-convert or mix schemas.
+- `report-<org>.csv` from makereport.ps1 has 8 columns: `Device,Timestamp,Server Name,Address,Ping,Jitter,Download,Upload` — the repo 7-column row with a `Device` label prepended. Same UTF-8-no-BOM, CRLF, unquoted-header invariants.
 
 ## Constraints when editing the scripts
 
